@@ -140,6 +140,9 @@ const Icon = ({ name, size = 20, className = "" }) => {
     eye: <><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></>,
     plus: <path d="M12 4v16m8-8H4" />,
     edit: <path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />,
+    trash: <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />,
+    power: <path d="M18.364 5.636a9 9 0 11-12.728 0M12 3v9" />,
+    alert: <path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />,
     trophy: <path d="M12 15l-2 5h4l-2-5zm0 0a6 6 0 006-6V4H6v5a6 6 0 006 6zM6 4H3v3a3 3 0 003 3m12-6h3v3a3 3 0 01-3 3" />,
     filter: <path d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />,
     mapPin: <><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z" /><circle cx="12" cy="10" r="3" /></>,
@@ -953,6 +956,7 @@ const AdminDashboard = ({ events, registrations, admin, onNavigate, onLogout, on
   const EventManagement = () => {
     const [editEvent, setEditEvent] = useState(null);
     const [showModal, setShowModal] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState(null);
 
     const openEdit = (e) => { setEditEvent({ ...e, price: String(e.price), maxCapacity: e.maxCapacity ? String(e.maxCapacity) : "" }); setShowModal(true); };
 
@@ -963,20 +967,51 @@ const AdminDashboard = ({ events, registrations, admin, onNavigate, onLogout, on
       setShowModal(false);
     };
 
+    const toggleActive = (event) => {
+      const next = !event.isActive;
+      onUpdateEvents(events.map((e) => (e.id === event.id ? { ...e, isActive: next } : e)));
+      showToast(`Event ${next ? "activated" : "deactivated"}`);
+    };
+
+    const confirmDelete = () => {
+      if (!deleteTarget) return;
+      onUpdateEvents(events.filter((e) => e.id !== deleteTarget.id));
+      onUpdateRegistrations(registrations.filter((r) => r.eventId !== deleteTarget.id));
+      showToast(`Event "${deleteTarget.name}" deleted`);
+      setDeleteTarget(null);
+    };
+
     return (
       <div>
         <h2 className="text-2xl font-bold text-gray-900 mb-6">Event Settings</h2>
 
-        {events.map((e) => (
+        {events.map((e) => {
+          const eventRegs = registrations.filter((r) => r.eventId === e.id);
+          const eventPaidRegs = eventRegs.filter((r) => r.paymentStatus === "PAID");
+          return (
           <div key={e.id} className="bg-white rounded-xl border border-gray-200 p-6 mb-4">
-            <div className="flex items-start justify-between mb-4">
+            <div className="flex items-start justify-between mb-4 gap-4 flex-wrap">
               <div>
                 <h3 className="text-xl font-bold text-gray-900">{e.name}</h3>
                 <p className="text-sm text-gray-500 mt-1">{e.description}</p>
               </div>
-              <button onClick={() => openEdit(e)} className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
-                <Icon name="edit" size={16} /> Edit
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button onClick={() => openEdit(e)} className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
+                  <Icon name="edit" size={16} /> Edit
+                </button>
+                <button
+                  onClick={() => toggleActive(e)}
+                  className={`flex items-center gap-2 px-4 py-2 border rounded-lg text-sm font-medium ${e.isActive ? "border-yellow-300 text-yellow-700 hover:bg-yellow-50" : "border-green-300 text-green-700 hover:bg-green-50"}`}
+                >
+                  <Icon name="power" size={16} /> {e.isActive ? "Deactivate" : "Activate"}
+                </button>
+                <button
+                  onClick={() => setDeleteTarget(e)}
+                  className="flex items-center gap-2 px-4 py-2 border border-red-300 text-red-700 rounded-lg text-sm font-medium hover:bg-red-50"
+                >
+                  <Icon name="trash" size={16} /> Delete
+                </button>
+              </div>
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
               <div><span className="text-gray-500">Location</span><p className="font-medium text-gray-900">{e.location}</p></div>
@@ -986,10 +1021,41 @@ const AdminDashboard = ({ events, registrations, admin, onNavigate, onLogout, on
               <div><span className="text-gray-500">Price</span><p className="font-medium text-gray-900">{formatCurrency(e.price)}</p></div>
               <div><span className="text-gray-500">Max Capacity</span><p className="font-medium text-gray-900">{e.maxCapacity || "Unlimited"}</p></div>
               <div><span className="text-gray-500">Status</span><p><Badge variant={e.isActive ? "success" : "default"}>{e.isActive ? "Active" : "Inactive"}</Badge></p></div>
-              <div><span className="text-gray-500">Paid Registrations</span><p className="font-medium text-gray-900">{paidRegs.length}</p></div>
+              <div><span className="text-gray-500">Paid Registrations</span><p className="font-medium text-gray-900">{eventPaidRegs.length}</p></div>
             </div>
           </div>
-        ))}
+          );
+        })}
+
+        {deleteTarget && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setDeleteTarget(null)}>
+            <div className="bg-white rounded-xl shadow-2xl w-full max-w-md m-4 p-6" onClick={(ev) => ev.stopPropagation()}>
+              <div className="flex items-start gap-3 mb-4">
+                <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center text-red-600 flex-shrink-0">
+                  <Icon name="alert" size={20} />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-gray-900">Delete event?</h3>
+                  <p className="text-sm text-gray-600 mt-1">
+                    This will permanently delete <strong>{deleteTarget.name}</strong>
+                    {registrations.filter((r) => r.eventId === deleteTarget.id).length > 0 && (
+                      <> and all {registrations.filter((r) => r.eventId === deleteTarget.id).length} associated registration{registrations.filter((r) => r.eventId === deleteTarget.id).length === 1 ? "" : "s"}</>
+                    )}. This action cannot be undone.
+                  </p>
+                  {registrations.filter((r) => r.eventId === deleteTarget.id && r.paymentStatus === "PAID").length > 0 && (
+                    <p className="text-sm text-red-700 mt-2 font-medium">
+                      Warning: {registrations.filter((r) => r.eventId === deleteTarget.id && r.paymentStatus === "PAID").length} paid registration(s) will also be deleted. Consider deactivating the event instead.
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="flex gap-3 mt-6">
+                <button onClick={() => setDeleteTarget(null)} className="flex-1 py-2.5 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">Cancel</button>
+                <button onClick={confirmDelete} className="flex-1 py-2.5 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700">Delete Event</button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {showModal && editEvent && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setShowModal(false)}>
